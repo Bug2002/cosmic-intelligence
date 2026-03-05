@@ -122,11 +122,13 @@ export default function Dashboard() {
 
     // Flatten the NEO date arrays gracefully if data exists
     const neoObj = data?.neo?.near_earth_objects as Record<string, unknown[]> | undefined;
-    const allNeos = neoObj ? Object.values(neoObj).flat() : [];
+    const allNeos: unknown[] = neoObj ? Object.values(neoObj).flat() : [];
 
     // Explicitly calculate true count from extracted arrays (avoid element_count which might mismatch)
     const neoCount = allNeos.length || (Number(data?.neo?.element_count) || 0);
-    const hazardousCount = allNeos.filter((obj: Record<string, unknown>) => obj?.is_potentially_hazardous_asteroid).length;
+    const hazardousCount = allNeos.filter(
+        (obj) => (obj as Record<string, unknown>)?.is_potentially_hazardous_asteroid
+    ).length;
 
     return (
         <section id="dashboard" className="py-24 w-full bg-space-900 border-t border-white/5">
