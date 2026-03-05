@@ -3,8 +3,13 @@ import { fetchNasaApi } from '@/lib/api/nasa';
 
 export async function GET() {
     try {
-        // Cache for 1 hour as requested
-        const data = await fetchNasaApi('/neo/rest/v1/feed', {}, 3600);
+        // Supply today's date range explicitly — required for the NEO feed endpoint
+        const today = new Date().toISOString().split('T')[0];
+        const data = await fetchNasaApi(
+            '/neo/rest/v1/feed',
+            { start_date: today, end_date: today },
+            3600
+        );
         return NextResponse.json(data);
     } catch (error: unknown) {
         const msg = error instanceof Error ? error.message : String(error);
