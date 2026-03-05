@@ -3,28 +3,33 @@ import { fetchNasaApi } from '@/lib/api/nasa';
 
 export async function GET() {
     try {
-        const manifestRes = await fetchNasaApi<{ photo_manifest: { max_sol: number } }>('/mars-photos/api/v1/manifests/curiosity', {}, 21600);
+        // FIXED: single-call approach — skip the manifest chain to stay within Vercel's 10s budget.
+        // Try a recent high sol number and fall back gracefully.
+        // Curiosity reached sol 4250+ in 2024; we start from a stable known window.
+        const TARGET_SOL = 4200;
+        let photoRes: { data: { photos: Record<string, any>[] }; isFallback: boolean; timestamp: number } | null = null;
 
-        let maxSol = 1000;
-        if (manifestRes.data?.photo_manifest) {
-            maxSol = manifestRes.data.photo_manifest.max_sol;
-        }
-
-        let photoRes: { data: { photos: Record<string, unknown>[] }, isFallback: boolean, timestamp: number } = { data: { photos: [] }, isFallback: manifestRes.isFallback, timestamp: manifestRes.timestamp };
-
-        for (let i = 0; i < 5; i++) {
-            const targetSol = (maxSol - i).toString();
-            photoRes = await fetchNasaApi<{ photos: Record<string, unknown>[] }>('/mars-photos/api/v1/rovers/curiosity/photos', { sol: targetSol }, 21600);
-
-            if (photoRes.data?.photos && photoRes.data.photos.length > 0) {
+        for (let i = 0; i < 3; i++) {
+            const targetSol = (TARGET_SOL - i * 10).toString();
+            const res = await fetchNasaApi<{ photos: Record<string, any>[] }>(
+                '/mars-photos/api/v1/rovers/curiosity/photos',
+                { sol: targetSol, page: '1' },
+                21600
+            );
+            if (res.data?.photos?.length > 0) {
+                photoRes = res;
                 break;
             }
+        }
+
+        if (!photoRes) {
+            return NextResponse.json({ error: 'No Mars photos available' }, { status: 503 });
         }
 
         return NextResponse.json({
             ...photoRes.data,
             _meta: {
-                isFallback: manifestRes.isFallback || photoRes.isFallback,
+                isFallback: photoRes.isFallback,
                 timestamp: photoRes.timestamp
             }
         });

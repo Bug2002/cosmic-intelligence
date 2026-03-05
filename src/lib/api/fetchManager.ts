@@ -78,7 +78,7 @@ export async function fetchWithResilience<T>(
         headers?: Record<string, string>;
     }
 ): Promise<{ data: T; isFallback: boolean; timestamp: number }> {
-    const { revalidate, retries = 3, timeoutMs = 15000, headers = {} } = options;
+    const { revalidate, retries = 2, timeoutMs = 7000, headers = {} } = options;
     const cacheKey = url;
 
     // Strip API keys for safe logging
