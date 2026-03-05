@@ -23,7 +23,20 @@ type EpicImage = {
 
 // Trust Engineering: Transparent Sourcing Component
 function DataAttribution({ source, timestamp, isFallback, link }: { source: string, timestamp?: number, isFallback?: boolean, link: string }) {
-    const dataAgeMins = timestamp ? Math.floor((Date.now() - timestamp) / 60000) : 0;
+    const [now, setNow] = useState<number | null>(null);
+
+    useEffect(() => {
+        const timer = setTimeout(() => setNow(Date.now()), 0);
+        const interval = setInterval(() => {
+            setNow(Date.now());
+        }, 60000);
+        return () => {
+            clearTimeout(timer);
+            clearInterval(interval);
+        };
+    }, []);
+
+    const dataAgeMins = timestamp && now ? Math.floor((now - timestamp) / 60000) : 0;
 
     return (
         <div className="mt-6 pt-4 border-t border-white/5 flex flex-col md:flex-row md:items-center justify-between gap-4 pointer-events-auto">
@@ -122,7 +135,7 @@ export default function EarthLive() {
                         </div>
                         <h2 className="text-4xl md:text-5xl font-bold text-white mb-4">Earth Live View</h2>
                         <p className="text-white/60 max-w-2xl">
-                            Latest imagery from NASA's Earth Polychromatic Imaging Camera (EPIC) aboard the DSCOVR satellite, 1 million miles away.
+                            Latest imagery from NASA&apos;s Earth Polychromatic Imaging Camera (EPIC) aboard the DSCOVR satellite, 1 million miles away.
                         </p>
                     </div>
 
@@ -158,6 +171,7 @@ export default function EarthLive() {
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                         <div className="lg:col-span-2 relative aspect-square md:aspect-video rounded-3xl overflow-hidden glass-card p-0 border border-white/10 bg-black flex items-center justify-center group">
                             <AnimatePresence mode="wait">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <motion.img
                                     key={images[currentIndex].image}
                                     src={getImageUrl(images[currentIndex].image, images[currentIndex].date)}

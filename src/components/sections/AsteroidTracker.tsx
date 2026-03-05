@@ -20,7 +20,20 @@ type Asteroid = {
 
 // Trust Engineering: Transparent Sourcing Component
 function DataAttribution({ source, timestamp, isFallback, link }: { source: string, timestamp?: number, isFallback?: boolean, link: string }) {
-    const dataAgeMins = timestamp ? Math.floor((Date.now() - timestamp) / 60000) : 0;
+    const [now, setNow] = useState<number | null>(null);
+
+    useEffect(() => {
+        const timer = setTimeout(() => setNow(Date.now()), 0);
+        const interval = setInterval(() => {
+            setNow(Date.now());
+        }, 60000);
+        return () => {
+            clearTimeout(timer);
+            clearInterval(interval);
+        };
+    }, []);
+
+    const dataAgeMins = timestamp && now ? Math.floor((now - timestamp) / 60000) : 0;
 
     return (
         <div className="mt-8 pt-6 border-t border-white/5 flex flex-col md:flex-row md:items-center justify-between gap-4 pointer-events-auto">
@@ -58,8 +71,8 @@ export default function AsteroidTracker() {
                 // Extract all asteroids from the dates object and flatten into array
                 if (data.near_earth_objects) {
                     const allAsteroids: Asteroid[] = [];
-                    Object.values(data.near_earth_objects).forEach((dayArray: any) => {
-                        allAsteroids.push(...dayArray);
+                    Object.values(data.near_earth_objects).forEach((dayArray: unknown) => {
+                        allAsteroids.push(...(dayArray as Asteroid[]));
                     });
 
                     // Sort by hazard status first, then by miss distance
@@ -107,7 +120,7 @@ export default function AsteroidTracker() {
                     </div>
                     <h2 className="text-4xl md:text-5xl font-bold text-white mb-4">Asteroid Tracker</h2>
                     <p className="text-white/60 max-w-2xl text-center">
-                        Monitoring Near Earth Objects (NEOs) utilizing active telemetry from NASA's Planetary Defense Coordination Office.
+                        Monitoring Near Earth Objects (NEOs) utilizing active telemetry from NASA&apos;s Planetary Defense Coordination Office.
                     </p>
                 </div>
 

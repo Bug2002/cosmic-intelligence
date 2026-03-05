@@ -11,7 +11,7 @@ import fs from 'fs';
 import path from 'path';
 
 type CacheEntry = {
-    data: any;
+    data: unknown;
     timestamp: number;
     revalidating: boolean;
 };
@@ -78,7 +78,7 @@ export async function fetchWithResilience<T>(
         headers?: Record<string, string>;
     }
 ): Promise<{ data: T; isFallback: boolean; timestamp: number }> {
-    const { revalidate, retries = 3, timeoutMs = 5000, headers = {} } = options;
+    const { revalidate, retries = 3, timeoutMs = 15000, headers = {} } = options;
     const cacheKey = url;
 
     // Strip API keys for safe logging
@@ -122,7 +122,7 @@ export async function fetchWithResilience<T>(
         const freshData = await _executeFetch(url, retries, timeoutMs, headers);
         saveCache(cacheKey, { data: freshData, timestamp: Date.now(), revalidating: false });
         return { data: freshData as T, isFallback: false, timestamp: Date.now() };
-    } catch (error: any) {
+    } catch (error: unknown) {
         // 4. Absolute Failure - Rescue with Stale Cache regardless of TTL if exists
         if (cached) {
             console.warn(`[Upstream Fatal] ${safeUrl} failed. Serving expired cache as fallback.`);
@@ -133,7 +133,7 @@ export async function fetchWithResilience<T>(
     }
 }
 
-async function _executeFetch(url: string, retries: number, timeoutMs: number, headers: Record<string, string>): Promise<any> {
+async function _executeFetch(url: string, retries: number, timeoutMs: number, headers: Record<string, string>): Promise<unknown> {
     if (simulatedOutage) {
         throw new Error('SIMULATED_UPSTREAM_OUTAGE');
     }
@@ -163,11 +163,12 @@ async function _executeFetch(url: string, retries: number, timeoutMs: number, he
             }
 
             return await response.json();
-        } catch (err: any) {
+        } catch (err: unknown) {
             clearTimeout(timeoutId);
 
             if (attempt === retries) {
-                throw new Error(`Max retries (${retries}) reached. Final error: ${err.message}`);
+                const errMsg = err instanceof Error ? err.message : String(err);
+                throw new Error(`Max retries (${retries}) reached. Final error: ${errMsg}`);
             }
 
             attempt++;

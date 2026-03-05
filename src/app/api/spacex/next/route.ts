@@ -4,7 +4,7 @@ import { fetchWithResilience } from '@/lib/api/fetchManager';
 export async function GET() {
     try {
         // Fetch all launches instead of the unreliable /next endpoint
-        const response = await fetchWithResilience<any[]>('https://api.spacexdata.com/v5/launches', {
+        const response = await fetchWithResilience<Record<string, unknown>[]>('https://api.spacexdata.com/v5/launches', {
             revalidate: 600, // 10 minutes cache
             retries: 3,
             timeoutMs: 5000
@@ -16,8 +16,8 @@ export async function GET() {
         // 1. Filter out past launches
         // 2. Sort by date ascending
         const upcomingLaunches = launches
-            .filter((launch) => new Date(launch.date_utc).getTime() > now)
-            .sort((a, b) => new Date(a.date_utc).getTime() - new Date(b.date_utc).getTime());
+            .filter((launch) => new Date(String(launch.date_utc)).getTime() > now)
+            .sort((a, b) => new Date(String(a.date_utc)).getTime() - new Date(String(b.date_utc)).getTime());
 
         const nextLaunch = upcomingLaunches.length > 0 ? upcomingLaunches[0] : null;
 
@@ -28,8 +28,9 @@ export async function GET() {
                 timestamp: response.timestamp
             }
         });
-    } catch (error: any) {
-        console.error('SpaceX Launch Route Error:', error.message);
+    } catch (error: unknown) {
+        const msg = error instanceof Error ? error.message : String(error);
+        console.error('SpaceX Launch Route Error:', msg);
         return NextResponse.json({ error: 'Failed to fetch upcoming launch data' }, { status: 500 });
     }
 }

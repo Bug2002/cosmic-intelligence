@@ -1,16 +1,16 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls, Stars } from "@react-three/drei";
 import { motion, AnimatePresence, useScroll, useTransform, useSpring, MotionValue } from "framer-motion";
-import { Info, Map, Thermometer, Orbit, Disc, ZoomIn, ZoomOut, RefreshCcw } from "lucide-react";
+import { Map, Thermometer, Orbit, Disc, ZoomIn, ZoomOut, RefreshCcw } from "lucide-react";
 import SolarSystem3D from "@/components/3d/SolarSystem";
 import * as THREE from "three";
 
 const MemoizedSolarSystem3D = React.memo(SolarSystem3D);
 
-const PLANET_DATA: Record<string, any> = {
+const PLANET_DATA: Record<string, { desc: string; dist: string; temp: string; orbit: string; moons: number }> = {
     Mercury: { desc: "The smallest planet in our solar system and nearest to the Sun.", dist: "58M km", temp: "167°C", orbit: "88 Days", moons: 0 },
     Venus: { desc: "Spinning slowly in the opposite direction from most planets.", dist: "108M km", temp: "464°C", orbit: "225 Days", moons: 0 },
     Earth: { desc: "Our home planet is the only place we know of so far that's inhabited by living things.", dist: "149.6M km", temp: "15°C", orbit: "365.25 Days", moons: 1 },

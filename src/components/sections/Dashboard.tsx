@@ -1,19 +1,33 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Camera, Image as ImageIcon, Orbit, Activity, ChevronRight } from "lucide-react";
+import { Camera, Image as ImageIcon, Orbit, Activity } from "lucide-react";
 import Image from "next/image";
 
 type DashboardData = {
-    apod: any;
-    mars: any;
-    neo: any;
+    apod: Record<string, unknown>;
+    mars: Record<string, unknown>;
+    neo: Record<string, unknown>;
 };
 
 // Trust Engineering: Transparent Sourcing Component
 function DataAttribution({ source, timestamp, isFallback, link }: { source: string, timestamp?: number, isFallback?: boolean, link: string }) {
-    const dataAgeMins = timestamp ? Math.floor((Date.now() - timestamp) / 60000) : 0;
+    const [now, setNow] = useState<number | null>(null);
+
+    useEffect(() => {
+        const timer = setTimeout(() => setNow(Date.now()), 0);
+        const interval = setInterval(() => {
+            setNow(Date.now());
+        }, 60000);
+        return () => {
+            clearTimeout(timer);
+            clearInterval(interval);
+        };
+    }, []);
+
+    const dataAgeMins = timestamp && now ? Math.floor((now - timestamp) / 60000) : 0;
 
     return (
         <div className="mt-6 pt-4 border-t border-white/5 flex flex-col md:flex-row md:items-center justify-between gap-4 pointer-events-auto">
@@ -76,7 +90,7 @@ export default function Dashboard() {
     // Safely extract Mars photos
     const latestMarsPhoto = data?.mars?.photos?.[0];
     const neoCount = data?.neo?.element_count || 0;
-    const hazardousCount = Object.values(data?.neo?.near_earth_objects || {}).flat().filter((obj: any) => obj?.is_potentially_hazardous_asteroid).length;
+    const hazardousCount = Object.values(data?.neo?.near_earth_objects as Record<string, { is_potentially_hazardous_asteroid?: boolean }[]> | undefined || {}).flat().filter((obj) => obj?.is_potentially_hazardous_asteroid).length;
 
     return (
         <section id="dashboard" className="py-24 w-full bg-space-900 border-t border-white/5">
@@ -131,8 +145,8 @@ export default function Dashboard() {
                             )
                         ) : (
                             <img
-                                src={data.apod.url}
-                                alt={data.apod.title || "Astronomy Picture"}
+                                src={data!.apod.url as string}
+                                alt={(data!.apod.title as string) || "Astronomy Picture"}
                                 className="absolute inset-0 w-full h-full object-cover z-0 group-hover:scale-105 transition-transform duration-700"
                                 onError={(e) => {
                                     e.currentTarget.src = 'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&q=80&w=2000';

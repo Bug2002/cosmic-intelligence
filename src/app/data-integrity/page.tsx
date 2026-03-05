@@ -41,7 +41,7 @@ export default function DataIntegrityPage() {
                             <h2 className="text-2xl font-bold text-white">Direct Sourcing</h2>
                         </div>
                         <p className="text-white/70 leading-relaxed">
-                            All metrics, imagery, and orbital parameters are sourced directly from NASA's Open APIs via live endpoints. Our translation layer maps the payloads into legible UI components without altering decimal accuracy or masking values. If NASA transmits an anomaly, we render it honestly.
+                            All metrics, imagery, and orbital parameters are sourced directly from NASA&apos;s Open APIs via live endpoints. Our translation layer maps the payloads into legible UI components without altering decimal accuracy or masking values. If NASA transmits an anomaly, we render it honestly.
                         </p>
                         <ul className="mt-6 space-y-3">
                             <li className="flex items-center gap-3 text-sm text-white/60">
@@ -69,7 +69,7 @@ export default function DataIntegrityPage() {
                             <h2 className="text-2xl font-bold text-white">Fallback Resilience</h2>
                         </div>
                         <p className="text-white/70 leading-relaxed">
-                            Space agency endpoints frequently experience heavy traffic, resulting in 503 timeouts or 404 payload drops. Instead of presenting a broken UI, Cosmic Intelligence utilizes a persistent file-based caching mechanism. We lock onto the last known successful transmission and clearly label the UI with a <strong>"Showing last successful transmission"</strong> marker so you always know when data is historical rather than live.
+                            Space agency endpoints frequently experience heavy traffic, resulting in 503 timeouts or 404 payload drops. Instead of presenting a broken UI, Cosmic Intelligence utilizes a persistent file-based caching mechanism. We lock onto the last known successful transmission and clearly label the UI with a <strong>&quot;Showing last successful transmission&quot;</strong> marker so you always know when data is historical rather than live.
                         </p>
                     </motion.div>
 
@@ -89,7 +89,7 @@ export default function DataIntegrityPage() {
                             Mathematical transformations are performed strictly for imperial/metric unit accessibility. Trajectories and distances are isolated and parsed directly from the JSON feeds without silent rounding.
                         </p>
                         <p className="text-white/70 leading-relaxed">
-                            Our UTC clock and "Data Age" markers synchronize to the exact timestamp embedded within the API header or payload response, guaranteeing complete auditability of the dashboard's state.
+                            Our UTC clock and &quot;Data Age&quot; markers synchronize to the exact timestamp embedded within the API header or payload response, guaranteeing complete auditability of the dashboard&apos;s state.
                         </p>
                     </motion.div>
                 </div>

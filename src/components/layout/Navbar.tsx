@@ -95,7 +95,7 @@ export default function Navbar() {
 
     // Launch Modal State
     const [isLaunchModalOpen, setIsLaunchModalOpen] = useState(false);
-    const [launchData, setLaunchData] = useState<any>(null);
+    const [launchData, setLaunchData] = useState<Record<string, unknown> | null>(null);
     const [isLaunchLoading, setIsLaunchLoading] = useState(false);
 
     useEffect(() => {

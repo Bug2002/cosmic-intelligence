@@ -28,3 +28,4 @@ export async function fetchNasaApi<T>(
   });
 }
 
+export { fetchWithResilience };
