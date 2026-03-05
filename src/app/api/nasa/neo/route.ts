@@ -14,6 +14,14 @@ export async function GET() {
     } catch (error: unknown) {
         const msg = error instanceof Error ? error.message : String(error);
         console.error('NEO Route Error:', msg);
-        return NextResponse.json({ error: 'Failed to fetch Near Earth Objects' }, { status: 500 });
+        return NextResponse.json(
+            {
+                near_earth_objects: {},
+                element_count: 0,
+                error: 'NASA Near-Earth Object data temporarily unavailable.',
+                _meta: { isFallback: true, timestamp: Date.now(), debug_msg: msg }
+            },
+            { status: 200 }
+        );
     }
 }
