@@ -7,9 +7,39 @@ import { Camera, Image as ImageIcon, Orbit, Activity } from "lucide-react";
 import Image from "next/image";
 
 type DashboardData = {
-    apod: any;
-    mars: any;
-    neo: any;
+    apod: {
+        error?: string;
+        url?: string;
+        title?: string;
+        explanation?: string;
+        media_type?: string;
+        _meta?: {
+            isFallback?: boolean;
+            timestamp?: number;
+        };
+    };
+    mars: {
+        error?: string;
+        photos?: Array<{
+            img_src: string;
+            sol: number;
+            earth_date: string;
+            rover: { name: string };
+            camera: { name: string; full_name: string };
+        }>;
+        _meta?: {
+            isFallback?: boolean;
+            timestamp?: number;
+        };
+    };
+    neo: {
+        element_count?: number;
+        near_earth_objects?: Record<string, Record<string, unknown>[]>;
+        _meta?: {
+            isFallback?: boolean;
+            timestamp?: number;
+        };
+    };
 };
 
 // Trust Engineering: Transparent Sourcing Component
@@ -89,11 +119,14 @@ export default function Dashboard() {
 
     // Safely extract Mars photos
     const latestMarsPhoto = data?.mars?.photos?.[0];
-    const neoCount = data?.neo?.element_count || 0;
 
-    // Safely parse hazardous NEOs ignoring strict typing for dynamic JSON
-    const neoObj = data?.neo?.near_earth_objects as Record<string, any[]> | undefined;
-    const hazardousCount = neoObj ? Object.values(neoObj).flat().filter((obj: any) => obj?.is_potentially_hazardous_asteroid).length : 0;
+    // Flatten the NEO date arrays gracefully if data exists
+    const neoObj = data?.neo?.near_earth_objects as Record<string, unknown[]> | undefined;
+    const allNeos = neoObj ? Object.values(neoObj).flat() : [];
+
+    // Explicitly calculate true count from extracted arrays (avoid element_count which might mismatch)
+    const neoCount = allNeos.length || (Number(data?.neo?.element_count) || 0);
+    const hazardousCount = allNeos.filter((obj: Record<string, unknown>) => obj?.is_potentially_hazardous_asteroid).length;
 
     return (
         <section id="dashboard" className="py-24 w-full bg-space-900 border-t border-white/5">

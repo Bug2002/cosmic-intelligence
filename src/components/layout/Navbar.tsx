@@ -89,13 +89,21 @@ function GlobalClock() {
     );
 }
 
+interface LaunchData {
+    name?: string;
+    date_utc?: string;
+    rocket?: string;
+    launchpad?: string;
+    [key: string]: unknown;
+}
+
 export default function Navbar() {
     const [isScrolled, setIsScrolled] = useState(false);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
     // Launch Modal State
     const [isLaunchModalOpen, setIsLaunchModalOpen] = useState(false);
-    const [launchData, setLaunchData] = useState<Record<string, any> | null>(null);
+    const [launchData, setLaunchData] = useState<LaunchData | null>(null);
     const [isLaunchLoading, setIsLaunchLoading] = useState(false);
 
     useEffect(() => {
@@ -261,10 +269,10 @@ export default function Navbar() {
                                     <div className="p-5 rounded-xl border border-white/5 bg-black/40">
                                         <div className="text-[10px] text-white/40 uppercase tracking-widest mb-1">Target Mission</div>
                                         <div className="text-xl font-bold text-white mb-4">{launchData.name}</div>
-                                        {new Date(launchData.date_utc).getTime() < new Date().getTime() ? (
+                                        {new Date(launchData.date_utc || '').getTime() < new Date().getTime() ? (
                                             <div className="text-white/60 text-sm font-medium py-2">No upcoming launch scheduled.</div>
                                         ) : (
-                                            <CountdownTimer targetDate={launchData.date_utc} />
+                                            <CountdownTimer targetDate={launchData.date_utc || ''} />
                                         )}
                                     </div>
 
@@ -292,7 +300,7 @@ export default function Navbar() {
                                     <div className="p-4 rounded-xl border border-white/5 bg-white/5 flex justify-between items-center">
                                         <span className="text-xs text-white/50 uppercase tracking-widest">Flight Status</span>
                                         <span className="px-3 py-1 rounded bg-hazard-yellow/10 text-hazard-yellow text-xs font-bold uppercase tracking-wider">
-                                            {new Date(launchData.date_utc).getTime() < new Date().getTime() ? "Past" : "Scheduled"}
+                                            {new Date(launchData.date_utc || '').getTime() < new Date().getTime() ? "Past" : "Scheduled"}
                                         </span>
                                     </div>
                                 </div>

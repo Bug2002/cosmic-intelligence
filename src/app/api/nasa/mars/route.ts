@@ -3,23 +3,19 @@ import { fetchNasaApi } from '@/lib/api/nasa';
 
 export async function GET() {
     try {
-        // The NASA Mars Photos API endpoint (mars-photos/api/v1) appears unreliable.
-        // We now use the confirmed-working APOD-equivalent approach: query the
-        // Curiosity rover via the official v1 endpoint with a known stable sol.
-        // Sol 3800 (approx 2023) is a known stable data window.
-        const photo = await fetchNasaApi<{ photos: Record<string, any>[] }>(
-            '/mars-photos/api/v1/rovers/curiosity/photos',
-            { sol: '3800', page: '1' },
+        const photoResponse = await fetchNasaApi<{ latest_photos: Record<string, unknown>[] }>(
+            '/mars-photos/api/v1/rovers/curiosity/latest_photos',
+            {},
             21600
         );
 
-        const photos = photo.data?.photos ?? [];
+        const photos = photoResponse.data?.latest_photos ?? [];
 
         return NextResponse.json({
             photos,
             _meta: {
-                isFallback: photo.isFallback,
-                timestamp: photo.timestamp
+                isFallback: photoResponse.isFallback,
+                timestamp: photoResponse.timestamp
             }
         });
     } catch (error: unknown) {

@@ -5,7 +5,7 @@ export async function GET() {
     try {
         let response;
         try {
-            response = await fetchNasaApi<Record<string, unknown>[]>('/EPIC/api/natural/images', {}, 3600);
+            response = await fetchNasaApi<Record<string, unknown>[]>('/EPIC/api/natural', {}, 3600);
         } catch (e) {
             console.warn('EPIC initial fetch failed, attempting /natural/all archive fallback', e);
             response = { data: [], isFallback: true, timestamp: Date.now() }; // stub to trigger fallback

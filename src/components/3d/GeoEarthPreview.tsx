@@ -515,6 +515,11 @@ function OrbitalTrajectory({ arcData, issVec, radius, withinSkyRegion }: {
     const data = arcData ?? buildArcParametric(issVec, radius);
     const pts15 = data.futureArc.slice(0, Math.round(data.futureArc.length * (15 / 90)));
 
+    // PHASE 6.27: Ground Track Projection
+    const R_SURFACE = 2.001; // Rest slightly above the Earth radius (2.0)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const groundTrackPts = useMemo(() => pts15.map(p => p.clone().normalize().multiplyScalar(R_SURFACE)), [pts15.length, pts15[0]?.x]);
+
     return (
         <group>
             {/* Past orbital arc — nearly invisible structural ghost */}
@@ -529,7 +534,7 @@ function OrbitalTrajectory({ arcData, issVec, radius, withinSkyRegion }: {
                 />
             )}
 
-            {/* 15-min future arc — dominant primary focus */}
+            {/* 15-min future arc (In Space) — dominant primary focus */}
             {pts15.length > 1 && (
                 <Line
                     points={pts15}
@@ -540,10 +545,98 @@ function OrbitalTrajectory({ arcData, issVec, radius, withinSkyRegion }: {
                     renderOrder={7}
                 />
             )}
+
+            {/* PHASE 6.27: Ground Track Projection (On Earth Surface) */}
+            {groundTrackPts.length > 1 && (
+                <Line
+                    points={groundTrackPts}
+                    color={futureColor}
+                    lineWidth={1.0}
+                    transparent
+                    opacity={0.4}
+                    dashed={true}
+                    dashScale={30}
+                    dashSize={2}
+                    dashOffset={0}
+                    renderOrder={6}
+                    depthTest={true}
+                />
+            )}
         </group>
     );
 }
 
+/**
+ * Phase 6.27: Dynamic ISS Visibility Footprint
+ * Calculates the exact line-of-sight tangent circle on the Earth's surface (~2200km radius).
+ * NASA formula: visibility_radius = √((R + h)² − R²) -> angle = acos(R / (R + h))
+ */
+function VisibilityFootprint({ issMarkerRef }: { issMarkerRef: React.RefObject<THREE.Mesh | null> }) {
+    const groupRef = useRef<THREE.Group>(null);
+
+    // Preconstruct the spherical footprint ring exactly at the North Pole (0,1,0)
+    const points = useMemo(() => {
+        const R_EARTH = 2;
+        const R_SURFACE = R_EARTH + 0.002; // Very slightly elevated to prevent z-fighting with the globe
+        const altitude = 408;
+        const earthRadiusKm = 6371;
+
+        // Angle alpha from Earth center to the tangent horizon: cos(a) = R / (R + h)
+        const alpha = Math.acos(earthRadiusKm / (earthRadiusKm + altitude)); // ~0.348 radians
+
+        const N = new THREE.Vector3(0, 1, 0); // North pole normal
+        const V = new THREE.Vector3(1, 0, 0); // Orthogonal axis X
+        const U = new THREE.Vector3(0, 0, 1); // Orthogonal axis Z
+
+        const pts: THREE.Vector3[] = [];
+        const segments = 128;
+        const cosA = Math.cos(alpha);
+        const sinA = Math.sin(alpha);
+
+        for (let i = 0; i <= segments; i++) {
+            const theta = (i / segments) * Math.PI * 2;
+            const p = new THREE.Vector3()
+                .copy(N).multiplyScalar(cosA)
+                .add(V.clone().multiplyScalar(sinA * Math.cos(theta)))
+                .add(U.clone().multiplyScalar(sinA * Math.sin(theta)))
+                .multiplyScalar(R_SURFACE);
+            pts.push(p);
+        }
+        return pts;
+    }, []);
+
+    // Frame-sync the footprint overlay to slide smoothly precisely below the ISS tracking marker
+    useFrame(() => {
+        if (!groupRef.current || !issMarkerRef.current) return;
+        const targetDir = issMarkerRef.current.position.clone().normalize();
+        const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), targetDir);
+        groupRef.current.quaternion.copy(q);
+    });
+
+    return (
+        <group ref={groupRef}>
+            <Line
+                points={points}
+                color="#00f6ff"
+                lineWidth={1.5}
+                transparent
+                opacity={0.3}
+                dashed={true}
+                dashScale={20}
+                dashSize={1.5}
+                dashOffset={0}
+                renderOrder={5}
+                depthTest={true}
+            />
+            {/* Soft inner glow masking the coverage area */}
+            <mesh renderOrder={4} position={[0, 2.001 * Math.cos(0.348), 0]} rotation={[-Math.PI / 2, 0, 0]}>
+                {/* Math: radius of the flat slice of the sphere at angle alpha */}
+                <circleGeometry args={[2.001 * Math.sin(0.348), 64]} />
+                <meshBasicMaterial color="#00f6ff" transparent opacity={0.03} side={THREE.DoubleSide} depthTest={true} depthWrite={false} />
+            </mesh>
+        </group>
+    );
+}
 
 // HUD Overlay System for Tactical Markers (Phase 6.18)
 // This creates a secondary scene and manually executes gl.clearDepth() to guarantee 
@@ -695,7 +788,6 @@ function Scene({ userLat, userLon, issLat, issLon, withinSkyRegion, userCountry,
                 logState = 'API Fallback (TLE missing)';
             }
 
-            // Defensive check: Do not update mesh if math resulted in NaN (Three.js will silently cull it)
             if (authoritative && !isNaN(authoritative.x) && !isNaN(authoritative.y) && !isNaN(authoritative.z)) {
                 issMarkerRef.current.position.copy(authoritative);
                 lastValidIssPosRef.current.copy(authoritative);
@@ -709,10 +801,13 @@ function Scene({ userLat, userLon, issLat, issLon, withinSkyRegion, userCountry,
                 }
             } else {
                 if (Math.floor(state.clock.elapsedTime * 60) % 60 === 0) {
-                    console.error(`[ISS Tracker] FATAL: Invalid Vector generated:`, authoritative);
+                    console.error(`[ISS Tracker] Propagation resulting in NaN. Falling back to Live API Telemetry.`);
                 }
-                // If it evaluates to NaN, use the last known good position to prevent micro-pauses
-                issMarkerRef.current.position.copy(lastValidIssPosRef.current);
+                // PHASE 6.27 Fix: If propagation is corrupt, do NOT freeze at last valid. 
+                // Linearly interpolate toward the live 3-second API coordinate so it keeps moving!
+                const safeTarget = targetIssPos.clone().normalize().multiplyScalar(R_ISS + 0.005);
+                issMarkerRef.current.position.lerp(safeTarget, 0.05);
+                lastValidIssPosRef.current.copy(issMarkerRef.current.position);
             }
 
             // PHASE 6.19: Smart Visibility Occlusion Check
@@ -819,6 +914,9 @@ function Scene({ userLat, userLon, issLat, issLon, withinSkyRegion, userCountry,
                         wireframe={true}
                     />
                 </Sphere>
+
+                {/* PHASE 6.27: Instantaneous NASA-accurate Horizon Footprint */}
+                <VisibilityFootprint issMarkerRef={issMarkerRef} />
 
                 {/* PHASE 6.27: Dynamic Orbital Altitude Band — centred on Earth origin at ISS radius */}
                 <mesh>
