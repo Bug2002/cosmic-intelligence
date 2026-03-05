@@ -9,7 +9,7 @@ import { NextResponse } from 'next/server';
 const CELESTRAK_URL = 'https://celestrak.org/SOCRATES/query.php';
 const CELESTRAK_TLE_URL = 'https://celestrak.org/satcat/tle.php?CATNR=25544';
 
-export const revalidate = 3600; // Cache the route response for 1 hour (TLE updates daily)
+export const dynamic = 'force-dynamic'; // Always run on-demand — never statically pre-fetch live CelesTrak data
 
 export async function GET() {
     try {

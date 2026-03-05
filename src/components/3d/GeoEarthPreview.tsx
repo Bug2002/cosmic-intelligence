@@ -631,6 +631,10 @@ function Scene({ userLat, userLon, issLat, issLon, withinSkyRegion, userCountry,
     // PHASE 6.14: Extended visual clearance (from 2.42 -> 2.65) to survive near-plane perspective compression at horizon angles
     const R_ISS = 2.65;
 
+    // PHASE 6.27: Dynamic Orbital Altitude Band (NASA Eyes-style halo)
+    // Matches the exact rendering radius of the ISS to visually communicate altitude.
+    const orbitBandRadius = R_ISS;
+
     // Calculate fixed user position
     const userPos = useMemo(() => latLonToVector3(userLat, userLon, R_EARTH), [userLat, userLon]);
 
@@ -815,6 +819,20 @@ function Scene({ userLat, userLon, issLat, issLon, withinSkyRegion, userCountry,
                         wireframe={true}
                     />
                 </Sphere>
+
+                {/* PHASE 6.27: Dynamic Orbital Altitude Band — centred on Earth origin at ISS radius */}
+                <mesh>
+                    <sphereGeometry args={[orbitBandRadius, 64, 64]} />
+                    <meshBasicMaterial
+                        color="#00f6ff"
+                        transparent
+                        opacity={0.03}
+                        wireframe={false}
+                        depthWrite={false}
+                        blending={THREE.AdditiveBlending}
+                        side={THREE.BackSide}
+                    />
+                </mesh>
 
                 {/* 🔴 TACTICAL HUD OVERLAY (Phase 6.18) 🔴 */}
                 {/* All markers are pushed into a secondary scene to permanently destroy perspective clipping bugs */}
