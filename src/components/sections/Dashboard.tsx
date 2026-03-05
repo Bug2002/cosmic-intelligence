@@ -7,9 +7,9 @@ import { Camera, Image as ImageIcon, Orbit, Activity } from "lucide-react";
 import Image from "next/image";
 
 type DashboardData = {
-    apod: Record<string, unknown>;
-    mars: Record<string, unknown>;
-    neo: Record<string, unknown>;
+    apod: any;
+    mars: any;
+    neo: any;
 };
 
 // Trust Engineering: Transparent Sourcing Component
@@ -90,7 +90,10 @@ export default function Dashboard() {
     // Safely extract Mars photos
     const latestMarsPhoto = data?.mars?.photos?.[0];
     const neoCount = data?.neo?.element_count || 0;
-    const hazardousCount = Object.values(data?.neo?.near_earth_objects as Record<string, { is_potentially_hazardous_asteroid?: boolean }[]> | undefined || {}).flat().filter((obj) => obj?.is_potentially_hazardous_asteroid).length;
+
+    // Safely parse hazardous NEOs ignoring strict typing for dynamic JSON
+    const neoObj = data?.neo?.near_earth_objects as Record<string, any[]> | undefined;
+    const hazardousCount = neoObj ? Object.values(neoObj).flat().filter((obj: any) => obj?.is_potentially_hazardous_asteroid).length : 0;
 
     return (
         <section id="dashboard" className="py-24 w-full bg-space-900 border-t border-white/5">
