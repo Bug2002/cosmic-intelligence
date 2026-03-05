@@ -1,0 +1,84 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-neon-cyan: #00f0ff;
+  --color-space-900: #0b0f19;
+  --color-space-800: #121826;
+  --color-space-700: #1a2234;
+  --font-sans: var(--font-space), ui-sans-serif, system-ui, sans-serif;
+  --color-hazard-green: #10b981;
+  --color-hazard-yellow: #f59e0b;
+  --color-hazard-red: #ef4444;
+}
+
+:root {
+  --background: #0b0f19;
+  --foreground: #ffffff;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  background-image: radial-gradient(
+    circle at top right,
+    rgba(18, 24, 38, 0.8) 0%,
+    rgba(11, 15, 25, 1) 100%
+  );
+  background-attachment: fixed;
+  min-height: 100vh;
+}
+
+/* Glassmorphism & custom components */
+@layer components {
+  .glass {
+    background: rgba(18, 24, 38, 0.5);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+  }
+
+  .glass-card {
+    background: rgba(18, 24, 38, 0.5);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 1rem;
+    padding: 1.5rem;
+    transition: all 0.3s ease;
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+  }
+
+  .glass-card:hover {
+    border-color: rgba(0, 240, 255, 0.3);
+    box-shadow: 0 8px 32px 0 rgba(0, 240, 255, 0.1);
+  }
+
+  .neon-text {
+    color: var(--color-neon-cyan);
+    text-shadow: 0 0 10px rgba(0, 240, 255, 0.5), 0 0 20px rgba(0, 240, 255, 0.3);
+  }
+
+  .neon-border {
+    border: 1px solid var(--color-neon-cyan);
+    box-shadow: 0 0 10px rgba(0, 240, 255, 0.2), inset 0 0 10px rgba(0, 240, 255, 0.2);
+  }
+}
+
+/* Hide scrollbar for clean look */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--background);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-space-700);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-neon-cyan);
+}
