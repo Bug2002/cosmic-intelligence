@@ -10,6 +10,8 @@ export async function GET() {
             21600
         );
 
+        console.log("NASA response (Mars):", JSON.stringify(photoResponse.data));
+
         const photos = photoResponse.data?.latest_photos ?? [];
 
         return NextResponse.json({

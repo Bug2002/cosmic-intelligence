@@ -4,11 +4,22 @@ import { fetchNasaApi } from '@/lib/api/nasa';
 export async function GET() {
     try {
         let response;
-        try {
-            response = await fetchNasaApi<Record<string, unknown>[]>('/EPIC/api/natural', {}, 3600);
-        } catch (e) {
-            console.warn('EPIC initial fetch failed, attempting /natural/all archive fallback', e);
-            response = { data: [], isFallback: true, timestamp: Date.now() }; // stub to trigger fallback
+        const delay = (ms: number) => new Promise(res => setTimeout(res, ms));
+
+        for (let attempt = 1; attempt <= 3; attempt++) {
+            try {
+                response = await fetchNasaApi<Record<string, unknown>[]>('/EPIC/api/natural', {}, 3600);
+                if (response?.data && Array.isArray(response.data) && response.data.length > 0) {
+                    break;
+                }
+            } catch (e) {
+                console.warn(`EPIC initial fetch failed (Attempt ${attempt}/3)`, e);
+                if (attempt === 3) {
+                    response = { data: [], isFallback: true, timestamp: Date.now() }; // stub to trigger fallback
+                } else {
+                    await delay(2000);
+                }
+            }
         }
 
         if (!response?.data || (Array.isArray(response.data) && response.data.length === 0)) {
@@ -20,6 +31,8 @@ export async function GET() {
                 response = await fetchNasaApi<Record<string, unknown>[]>(`/EPIC/api/natural/date/${latestDate}`, {}, 3600);
             }
         }
+
+        console.log("NASA response (EPIC length):", response?.data?.length);
 
         return NextResponse.json({
             items: response?.data || [],
