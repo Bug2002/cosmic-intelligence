@@ -8,7 +8,6 @@ export async function POST(req: Request) {
 
         const { userLat, userLon } = body;
 
-        // 1. Validate Types
         if (userLat === undefined || userLon === undefined) {
             return NextResponse.json({ error: "Missing userLat or userLon" }, { status: 400 });
         }
@@ -21,7 +20,6 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: "Coordinates cannot be NaN" }, { status: 400 });
         }
 
-        // 2. Validate Coordinate Bounds
         if (userLat < -90 || userLat > 90) {
             return NextResponse.json({ error: "Latitude must be between -90 and 90" }, { status: 400 });
         }
@@ -29,12 +27,12 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: "Longitude must be between -180 and 180" }, { status: 400 });
         }
 
-        // 3. Fetch shared global ISS position vector
+        // Fetch ISS position with full fallback chain (live → cache → TLE propagation)
         const issVector = await getISSVector();
         const currentIss = issVector.current;
         const previousIss = issVector.previous;
+        const telemetrySource = issVector.source; // 'live' | 'cache' | 'tle-propagation'
 
-        // 4. Compute Geometry
         const result = evaluateOverheadConstellation(
             userLat,
             userLon,
@@ -45,17 +43,14 @@ export async function POST(req: Request) {
             currentIss.altitude
         );
 
-        // 5. Intelligent Forward Projection: Next 90 Minutes (Next Pass Engine)
         let nextPassEta = null;
         const projectedTrajectory: { lat: number; lon: number }[] = [];
 
-        // Establish heading vector from T-60 tracking payload
         const bearingRad = getOrbitalBearing(
             previousIss.latitude, previousIss.longitude,
             currentIss.latitude, currentIss.longitude
         );
 
-        // Conduct a minute-by-minute orbital sweep prediction
         for (let forwardMin = 1; forwardMin <= 90; forwardMin++) {
             const projectedPoint = projectOrbitalPath(
                 currentIss.latitude,
@@ -66,7 +61,6 @@ export async function POST(req: Request) {
                 forwardMin
             );
 
-            // Capture the 15-minute active projection window for the 3D Arc
             if (forwardMin <= 15) {
                 projectedTrajectory.push({ lat: projectedPoint.lat, lon: projectedPoint.lon });
             }
@@ -75,7 +69,6 @@ export async function POST(req: Request) {
                 const projectedDistanceKm = getSurfaceDistanceKm(userLat, userLon, projectedPoint.lat, projectedPoint.lon);
                 const projectedSeparation = getAngularSeparationDeg(projectedDistanceKm, currentIss.altitude);
 
-                // Threshold cross detection
                 if (projectedSeparation <= 15) {
                     const etaComponentH = Math.floor(forwardMin / 60);
                     const etaComponentM = forwardMin % 60;
@@ -84,7 +77,6 @@ export async function POST(req: Request) {
             }
         }
 
-        // 6. Return sanitized payload mapped to client requirements
         return NextResponse.json({
             userLat,
             userLon,
@@ -96,12 +88,18 @@ export async function POST(req: Request) {
             timestampUTC: result.timestampUTC,
             nextPassEta: nextPassEta,
             issVisibility: currentIss.visibility,
-            projectedTrajectory: projectedTrajectory
+            projectedTrajectory: projectedTrajectory,
+            telemetrySource: telemetrySource
         });
 
     } catch (error: unknown) {
         const msg = error instanceof Error ? error.message : String(error);
         console.error("[Geospatial API Error]", msg);
-        return NextResponse.json({ error: msg || "Failed to process geospatial request." }, { status: 500 });
+        // Return a graceful degraded response instead of 500 to prevent UI crash
+        return NextResponse.json({
+            error: msg || "Failed to process geospatial request.",
+            telemetrySource: 'unavailable',
+            status: 'degraded'
+        }, { status: 200 });
     }
 }

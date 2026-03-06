@@ -20,6 +20,7 @@ interface GeoResult {
     nextPassEta?: string | null;
     issVisibility?: string;
     projectedTrajectory?: { lat: number; lon: number }[];
+    telemetrySource?: 'live' | 'cache' | 'tle-propagation' | 'unavailable';
 }
 
 export default function GeospatialPreview() {
@@ -98,8 +99,22 @@ export default function GeospatialPreview() {
             });
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : String(err);
-            console.error(msg);
-            setErrorMsg(msg || "Failed to establish orbital connection.");
+            console.error("[Overhead Fetch Failed]", msg);
+            
+            // If we already have a valid state, preserve it and hide the hard error banner
+            setGeoResult(current => {
+                if (current) {
+                    setErrorMsg(null);
+                    return current;
+                } else {
+                    if (msg.includes("aborted") || msg.includes("Max retries") || msg.includes("fetch")) {
+                        setErrorMsg("Re-synchronizing orbital datasets…");
+                    } else {
+                        setErrorMsg(msg || "Failed to establish orbital connection.");
+                    }
+                    return null;
+                }
+            });
         } finally {
             setLoading(false);
         }
@@ -225,9 +240,18 @@ export default function GeospatialPreview() {
                                 )}
                             </div>
 
-                            <span className="text-[10px] text-white/30 font-mono tracking-widest">
-                                LAST SYNC: {new Date(geoResult.timestampUTC).toLocaleTimeString('en-US', { hour12: false, timeZone: 'UTC' })} UTC
-                            </span>
+                            <div className="flex items-center gap-3">
+                                {/* Degraded telemetry badge */}
+                                {geoResult.telemetrySource === 'tle-propagation' && (
+                                    <span className="text-[9px] font-mono tracking-widest text-[#f59e0b]/70 flex items-center gap-1">
+                                        <Activity size={9} className="text-[#f59e0b]/70" />
+                                        Live telemetry degraded — using orbital prediction.
+                                    </span>
+                                )}
+                                <span className="text-[10px] text-white/30 font-mono tracking-widest">
+                                    LAST SYNC: {new Date(geoResult.timestampUTC).toLocaleTimeString('en-US', { hour12: false, timeZone: 'UTC' })} UTC
+                                </span>
+                            </div>
                         </div>
 
                         {/* 3D Visualizer Integration */}

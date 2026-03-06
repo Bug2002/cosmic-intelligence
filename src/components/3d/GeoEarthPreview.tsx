@@ -7,6 +7,12 @@ import * as THREE from "three";
 import { X, MapPin, Activity, Clock, Moon } from "lucide-react";
 import * as topojson from "topojson-client";
 import * as d3 from "d3-geo";
+import { Constellation } from "./Constellation";
+import { OrbitalHeatmap } from "./OrbitalHeatmap";
+import { OrbitalProjectionPath } from "./OrbitalProjectionPath";
+import { OrbitalShells } from "./OrbitalShells";
+import { useOrbitalStore } from "@/store/useOrbitalStore";
+import { Info, Loader2, Network, Shield, Eye, Settings, Terminal } from "lucide-react";
 
 interface GeoEarthPreviewProps {
     userLat: number;
@@ -220,6 +226,39 @@ function CountryOutlines({ radius }: { radius: number }) {
     );
 }
 
+/**
+ * NASA Cinematic Atmospheric Glow Shell
+ * Renders a faint blue BackSide sphere just outside the Earth surface —
+ * the same technique used in NASA Eyes on the Earth / Eyes on the Solar System.
+ * Zero performance overhead: single mesh, no lighting, no shadow.
+ */
+function AtmosphericGlow({ radius }: { radius: number }) {
+    return (
+        <>
+            {/* Primary outer glow — soft cerulean halo */}
+            <Sphere args={[radius + 0.06, 64, 64]} renderOrder={2}>
+                <meshBasicMaterial
+                    color="#3bbcff"
+                    transparent
+                    opacity={0.10}
+                    side={THREE.BackSide}
+                    depthWrite={false}
+                />
+            </Sphere>
+            {/* Inner limb brightening — subtler fringe right above Earth's surface */}
+            <Sphere args={[radius + 0.022, 64, 64]} renderOrder={3}>
+                <meshBasicMaterial
+                    color="#7fd4ff"
+                    transparent
+                    opacity={0.06}
+                    side={THREE.BackSide}
+                    depthWrite={false}
+                />
+            </Sphere>
+        </>
+    );
+}
+
 // Phase 6.20: Day/Night Terminator Shader Overlay
 // Renders a transparent sphere using procedural GLSL to blend:
 //   Phase 1 (day): no tint    Phase 2 (twilight): warm-purple mix    Phase 3 (night): deep navy vignette
@@ -230,6 +269,7 @@ const terminatorVertexShader = `
         vNormal = normalize(normalMatrix * normal);
         vWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+
     }
 `;
 
@@ -871,23 +911,23 @@ function Scene({ userLat, userLon, issLat, issLon, withinSkyRegion, userCountry,
             {/* Mathematically stationary Global Earth Group (ECEF Frame) */}
             <group ref={earthGroupRef}>
                 <CountryOutlines radius={R_EARTH} />
+                <AtmosphericGlow radius={R_EARTH} />
                 <TerminatorOverlay radius={R_EARTH} sunPos={solarPosition} />
+
+                {/* Phase 6.28/6.29: 30,000+ NORAD Satellite Constellation Web Worker Engine */}
+                <Constellation />
+                
+                {/* Phase 6.30: Orbital Traffic Density Rendering */}
+                <OrbitalHeatmap />
+
+                {/* Phase 6.30: 24-Hour Orbital Projection Paths */}
+                <OrbitalProjectionPath />
+
+                {/* Phase 6.31: Orbital Shell Visualization */}
+                <OrbitalShells />
 
                 {/* Phase 6.21: Intelligent Orbital Trajectory */}
                 <OrbitalTrajectory arcData={arcData} issVec={targetIssPos} radius={R_ISS} withinSkyRegion={withinSkyRegion} />
-
-                {/* Extended Atmospheric Glow Volume */}
-                <Sphere args={[2.08, 64, 64]} renderOrder={1}>
-                    <meshPhongMaterial
-                        color="#55aaff"
-                        transparent
-                        opacity={0.06}
-                        blending={THREE.NormalBlending}
-                        side={THREE.BackSide}
-                        depthTest={true}
-                        depthWrite={false}
-                    />
-                </Sphere>
 
                 {/* Inner Atmospheric Haze (Realism Polish) */}
                 <Sphere args={[2.015, 64, 64]} renderOrder={2}>
@@ -1131,6 +1171,74 @@ export default function GeoEarthPreview(props: GeoEarthPreviewProps) {
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, []);
 
+    // Pull the latest constellation state for the HUD
+    const constellationStatus = useOrbitalStore(s => s.status);
+    const isConstellationInit = useOrbitalStore(s => s.isInitialized);
+    const activeGroups = useOrbitalStore(s => s.activeGroups);
+    const toggleGroup = useOrbitalStore(s => s.toggleGroup);
+    const showHeatmap = useOrbitalStore(s => s.showHeatmap);
+    const toggleHeatmap = useOrbitalStore(s => s.toggleHeatmap);
+    const showProjection = useOrbitalStore(s => s.showProjection);
+    const toggleProjection = useOrbitalStore(s => s.toggleProjection);
+    const projectedSatelliteId = useOrbitalStore(s => s.projectedSatelliteId);
+    const groupCounts = useOrbitalStore(s => s.groupCounts);
+    const hoverTelemetry = useOrbitalStore(s => s.hoverTelemetry);
+    const loadingGroups = useOrbitalStore(s => s.loadingGroups);
+    const workerCount = useOrbitalStore(s => s.count);
+    const propagationMs = useOrbitalStore(s => s.propagationMs);
+
+    const NETWORK_GROUPS = [
+        { id: 'iss', label: 'Space Stations', icon: <Terminal size={10} />, tooltip: 'Manned orbital outposts (ISS/CSS)' },
+        { id: 'starlink', label: 'Starlink Network', icon: <Network size={10} />, tooltip: 'SpaceX broadband mega-constellation' },
+        { id: 'gps', label: 'GPS / Navstar', icon: <Settings size={10} />, tooltip: 'Global Positioning and Timing nodes' },
+        { id: 'communication', label: 'Comms (INT/IRI)', icon: <Activity size={10} />, tooltip: 'Commercial voice and data relays' }
+    ];
+
+    const OBSERVATION_GROUPS = [
+        { id: 'weather', label: 'Weather Nodes', icon: <Eye size={10} />, tooltip: 'Meteorological and climate monitors' },
+        { id: 'observation', label: 'Earth Observation', icon: <Eye size={10} />, tooltip: 'High-res multispectral imagery assets' },
+        { id: 'scientific', label: 'Sci / CubeSats', icon: <Activity size={10} />, tooltip: 'Experimental and research nanosats' }
+    ];
+
+    const STRATEGIC_GROUPS = [
+        { id: 'defense', label: 'Defense / Intel', icon: <Shield size={10} />, tooltip: 'Signal intelligence and tactical early warning' },
+        { id: 'geo', label: 'Geostationary Belt', icon: <Network size={10} />, tooltip: 'High-altitude strategic communications' }
+    ];
+
+    const renderToggleGroup = (title: string, items: { id: string, label: string, icon: any, tooltip: string }[]) => (
+        <div className="mb-4">
+            <div className="text-[7px] font-bold uppercase tracking-[0.2em] text-[#78b4ff]/40 mb-2 pl-1 border-l border-[#78b4ff]/20">{title}</div>
+            <div className="flex flex-col gap-1 w-48 pointer-events-auto">
+                {items.map(layer => {
+                    const isActive = activeGroups.includes(layer.id);
+                    const isLoading = loadingGroups.has(layer.id);
+                    const count = groupCounts[layer.id] || 0;
+                    return (
+                        <button
+                            key={layer.id}
+                            title={layer.tooltip}
+                            onClick={(e) => { e.stopPropagation(); toggleGroup(layer.id); }}
+                            className={`flex justify-between items-center px-3 py-1.5 rounded border group/btn transition-all duration-300 text-[9px] font-mono w-full text-left ${isActive ? 'bg-[#78b4ff]/10 border-[#78b4ff]/40 text-[#78b4ff]' : 'bg-black/40 border-white/5 text-white/40 hover:bg-black/60 hover:text-white/60'}`}
+                        >
+                            <span className="flex items-center gap-2 truncate">
+                                {isLoading ? (
+                                    <Loader2 size={10} className="animate-spin text-[#78b4ff]" />
+                                ) : (
+                                    <span className={isActive ? "text-[#78b4ff]" : "opacity-30 group-hover/btn:opacity-60"}>
+                                        {layer.icon}
+                                    </span>
+                                )}
+                                <span className="truncate">{layer.label}</span>
+                                {count > 0 && !isLoading && <span className="text-[7.5px] opacity-60 font-bold tracking-tighter">[{count}]</span>}
+                            </span>
+                            <span className={`w-1 h-1 rounded-full min-w-[4px] ml-2 transition-all duration-500 ${isActive ? 'bg-[#78b4ff] shadow-[0_0_8px_rgba(120,180,255,0.8)]' : 'bg-white/5'}`}></span>
+                        </button>
+                    );
+                })}
+            </div>
+        </div>
+    );
+
     return (
         <div
             className={`w-full h-[400px] sm:h-[500px] relative rounded-[2rem] overflow-hidden border border-white/5 bg-gradient-to-b flex from-[#04070d] to-[#0a1222] mt-8 group transition-colors duration-500`}
@@ -1146,24 +1254,90 @@ export default function GeoEarthPreview(props: GeoEarthPreviewProps) {
                     <span className="text-[10px] font-mono text-[#78b4ff]">Link Established</span>
                 </div>
 
+                {/* NASA Mission Control Debug Overlay */}
+                <div className="mt-4 flex flex-col gap-1.5 bg-black/50 p-2.5 rounded border border-[#00ffcc]/20 backdrop-blur-md shadow-[0_0_15px_rgba(0,255,204,0.1)] w-48 pointer-events-auto">
+                    <div className="text-[8px] font-bold uppercase tracking-[0.2em] text-[#00ffcc] mb-0.5 border-b border-[#00ffcc]/20 pb-1">Telemetry Metrics</div>
+                    <div className="flex justify-between items-center text-[10px] font-mono">
+                        <span className="text-white/40">Satellites Tracked</span>
+                        <span className="text-[#00ffcc] font-bold">{new Intl.NumberFormat('en-US').format(workerCount)}</span>
+                    </div>
+                    <div className="flex justify-between items-center text-[10px] font-mono">
+                        <span className="text-white/40">Worker FPS</span>
+                        <span className="text-[#00ffcc] font-bold">1.0</span>
+                    </div>
+                    <div className="flex justify-between items-center text-[10px] font-mono">
+                        <span className="text-white/40">Propagation Math</span>
+                        <span className="text-[#00ffcc] font-bold">{Math.round(propagationMs)}ms</span>
+                    </div>
+                </div>
+
                 {/* Filter Targets & Context HUD */}
                 <div className="mt-6 flex flex-col gap-2">
-                    <div className="text-[8px] font-bold uppercase tracking-[0.15em] text-white/30 mb-0.5">Orbital Entities</div>
+                    <div className="text-[8px] font-bold uppercase tracking-[0.15em] text-white/30 mb-0.5">Orbital Target (Telemetry)</div>
 
-                    <button onClick={() => setSelectedTarget('ISS')} className="flex items-center gap-2.5 px-3 py-1.5 rounded bg-black/40 border border-[#78b4ff]/30 text-[#78b4ff] hover:bg-black/60 transition-colors pointer-events-auto text-[10px] font-mono w-48 text-left">
-                        <Activity size={10} className="text-[#00ff66]" /> Int. Space Station
+                    <button onClick={() => setSelectedTarget('ISS')} className="flex items-center gap-2.5 px-3 py-1.5 rounded bg-black/40 border border-[#78b4ff]/30 text-[#78b4ff] hover:bg-black/60 transition-colors pointer-events-auto text-[10px] font-mono w-48 text-left shadow-[0_0_10px_rgba(120,180,255,0.05)]">
+                        <Activity size={10} className="text-[#00ff66]" /> ISS (Zarya) Node
                     </button>
 
-                    <button disabled className="flex items-center gap-2.5 px-3 py-1.5 rounded bg-black/20 border border-white/5 text-white/20 cursor-not-allowed text-[10px] font-mono w-48 text-left">
-                        <MapPin size={10} /> Weather (Future)
-                    </button>
+                    <div className="text-[8px] font-bold uppercase tracking-[0.15em] text-white/30 mb-0.5 mt-3">Live Constellations</div>
 
-                    <button disabled className="flex items-center gap-2.5 px-3 py-1.5 rounded bg-black/20 border border-white/5 text-white/20 cursor-not-allowed text-[10px] font-mono w-48 text-left">
-                        <Activity size={10} /> Top 3 Sats (Pending)
-                    </button>
+                    <div className={`flex flex-col gap-1 px-3 py-1.5 rounded border transition-colors pointer-events-auto text-[9px] font-mono w-48 text-left mb-2 ${isConstellationInit ? 'bg-black/60 border-[#00ffcc]/30 text-[#00ffcc]' : 'bg-black/20 border-white/5 text-white/40'}`}>
+                        <div className="flex items-center gap-2">
+                            <Activity size={10} className={isConstellationInit ? "animate-pulse" : ""} /> WORKER STATUS
+                        </div>
+                        <div className="text-[8px] opacity-70 ml-5 truncate">{constellationStatus}</div>
+                    </div>
+
+                    <div className="max-h-[420px] overflow-y-auto pr-3 scrollbar-hide pointer-events-auto custom-scrollbar-sleek">
+                        {renderToggleGroup("Satellite Networks", NETWORK_GROUPS)}
+                        <div className="h-px bg-white/5 w-48 mb-4 ml-1" />
+                        {renderToggleGroup("Observation Systems", OBSERVATION_GROUPS)}
+                        <div className="h-px bg-white/5 w-48 mb-4 ml-1" />
+                        {renderToggleGroup("Strategic Layers", STRATEGIC_GROUPS)}
+                        
+                        <div className="h-px bg-white/5 w-48 mb-4 ml-1" />
+                        <div className="text-[7px] font-bold uppercase tracking-[0.2em] text-[#78b4ff]/40 mb-2 pl-1 border-l border-[#78b4ff]/20">Visualization</div>
+
+                        <div className="flex flex-col gap-1 w-48">
+                            {/* Orbital Density Heatmap Toggle */}
+                            <button
+                                onClick={(e) => { e.stopPropagation(); toggleHeatmap(); }}
+                                title="Visualize global orbital traffic density"
+                                className={`flex justify-between items-center px-3 py-1.5 rounded border transition-all duration-300 text-[9px] font-mono w-full text-left uppercase font-bold tracking-widest ${showHeatmap
+                                    ? 'bg-[#ff3366]/10 border-[#ff3366]/40 text-[#ff3366] shadow-[0_0_15px_rgba(255,51,102,0.15)]'
+                                    : 'bg-black/40 border-white/5 text-white/40 hover:bg-black/60 hover:text-white/80'
+                                    }`}
+                            >
+                                <span className="flex items-center gap-2">
+                                    <Activity size={10} className={showHeatmap ? "text-[#ff3366] animate-pulse" : "opacity-30"} />
+                                    Density Matrix
+                                </span>
+                            </button>
+
+                            {/* Orbital Projection Path Toggle */}
+                            <button
+                                onClick={(e) => { e.stopPropagation(); toggleProjection(); }}
+                                title="Calculate 24-hour future orbital trajectory for selected units"
+                                className={`flex justify-between items-center px-3 py-1.5 rounded border transition-all duration-300 text-[9px] font-mono w-full text-left uppercase font-bold tracking-widest ${showProjection
+                                    ? 'bg-[#00ffff]/10 border-[#00ffff]/40 text-[#00ffff] shadow-[0_0_15px_rgba(0,255,255,0.15)]'
+                                    : 'bg-black/40 border-white/5 text-white/40 hover:bg-black/60 hover:text-white/80'
+                                    }`}
+                            >
+                                <span className="flex items-center gap-2">
+                                    <Activity size={10} className={showProjection ? "text-[#00ffff]" : "opacity-30"} />
+                                    Orbital Projection
+                                </span>
+                                {projectedSatelliteId && showProjection && (
+                                    <span className="text-[#00ffff] px-1 py-0.5 rounded text-[8px] border border-[#00ffff]/30">
+                                        ID:{projectedSatelliteId}
+                                    </span>
+                                )}
+                            </button>
+                        </div>
+                    </div>
 
                     {/* Night Sky Mode Toggle */}
-                    <div className="mt-3 pt-3 border-t border-white/10 w-48 flex justify-center">
+                    <div className="mt-2 pt-2 border-t border-white/5 w-48 flex justify-center">
                         <button
                             onClick={(e) => { e.stopPropagation(); setNightModeEnabled(!nightModeEnabled); }}
                             className={`w-full py-2 flex items-center justify-center gap-2 rounded border transition-colors pointer-events-auto text-[9px] uppercase tracking-widest font-bold ${nightModeEnabled
@@ -1177,6 +1351,32 @@ export default function GeoEarthPreview(props: GeoEarthPreviewProps) {
                     </div>
                 </div>
             </div>
+
+            {/* Hover Telemetry Panel */}
+            {hoverTelemetry && (
+                <div className="absolute bottom-6 left-6 z-20 pointer-events-none animate-in fade-in slide-in-from-bottom-2 duration-200">
+                    <div className="bg-black/60 backdrop-blur-md border border-[#00ffcc]/30 rounded p-3 w-56 shadow-[0_0_20px_rgba(0,255,204,0.1)]">
+                        <div className="text-[10px] font-mono text-[#00ffcc] font-bold mb-2 flex items-center justify-between border-b border-[#00ffcc]/20 pb-1">
+                            <span>SATELLITE {hoverTelemetry.id}</span>
+                            <Activity size={12} className="opacity-70 animate-pulse" />
+                        </div>
+                        <div className="flex flex-col gap-1 text-[8px] font-mono whitespace-nowrap pt-1">
+                            <div className="flex justify-between">
+                                <span className="text-white/40 uppercase tracking-widest">Altitude</span>
+                                <span className="text-white/90">{hoverTelemetry.altitude} km</span>
+                            </div>
+                            <div className="flex justify-between">
+                                <span className="text-white/40 uppercase tracking-widest">Velocity</span>
+                                <span className="text-white/90">{hoverTelemetry.velocity} km/s</span>
+                            </div>
+                            <div className="flex justify-between">
+                                <span className="text-white/40 uppercase tracking-widest">Orbit Inclination</span>
+                                <span className="text-white/90">{hoverTelemetry.inclination}°</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Subtle Fill Ambient Light */}
             <div className={`absolute inset-0 bg-black/15 backdrop-blur-[1px] z-10 transition-opacity duration-300 pointer-events-none ${selectedTarget ? 'opacity-100' : 'opacity-0'}`} />

@@ -82,3 +82,18 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-neon-cyan);
 }
+
+.custom-scrollbar-sleek::-webkit-scrollbar {
+  width: 4px;
+}
+.custom-scrollbar-sleek::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 4px;
+}
+.custom-scrollbar-sleek::-webkit-scrollbar-thumb {
+  background: rgba(120, 180, 255, 0.3);
+  border-radius: 4px;
+}
+.custom-scrollbar-sleek::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 180, 255, 0.8);
+}

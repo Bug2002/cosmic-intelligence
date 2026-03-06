@@ -78,7 +78,7 @@ export async function fetchWithResilience<T>(
         headers?: Record<string, string>;
     }
 ): Promise<{ data: T; isFallback: boolean; timestamp: number }> {
-    const { revalidate, retries = 2, timeoutMs = 7000, headers = {} } = options;
+    const { revalidate, retries = 2, timeoutMs = 12000, headers = {} } = options;
     const cacheKey = url;
 
     // Strip API keys for safe logging
@@ -138,7 +138,7 @@ async function _executeFetch(url: string, retries: number, timeoutMs: number, he
         throw new Error('SIMULATED_UPSTREAM_OUTAGE');
     }
     let attempt = 0;
-    let delay = 500; // start with 500ms
+    let delay = 2000; // start with 2000ms for attempt 2
 
     while (attempt <= retries) {
         const controller = new AbortController();
@@ -166,15 +166,17 @@ async function _executeFetch(url: string, retries: number, timeoutMs: number, he
         } catch (err: unknown) {
             clearTimeout(timeoutId);
 
+            const isAbortError = err instanceof Error && err.name === 'AbortError';
+
             if (attempt === retries) {
                 const errMsg = err instanceof Error ? err.message : String(err);
-                throw new Error(`Max retries (${retries}) reached. Final error: ${errMsg}`);
+                throw new Error(`Max retries (${retries}) reached. Final error: ${isAbortError ? 'This operation was aborted' : errMsg}`);
             }
 
             attempt++;
             console.log(`[Fetch Retry ${attempt}/${retries}] Delay ${delay}ms -> ${url.replace(/api_key=[^&]+/, 'api_key=HIDDEN')}`);
             await new Promise(res => setTimeout(res, delay));
-            delay *= 2; // Exponential backoff (500 -> 1000 -> 2000)
+            delay *= 2; // Exponential backoff (2000 -> 4000)
         }
     }
 }
