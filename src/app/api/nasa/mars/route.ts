@@ -3,6 +3,7 @@ import { fetchNasaApi } from '@/lib/api/nasa';
 
 export async function GET() {
     try {
+        console.log("Vercel Diagnostic - NASA Key explicitly loaded:", !!process.env.NASA_API_KEY);
         const photoResponse = await fetchNasaApi<{ latest_photos: Record<string, unknown>[] }>(
             '/mars-photos/api/v1/rovers/curiosity/latest_photos',
             {},
