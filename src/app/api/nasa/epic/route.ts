@@ -31,6 +31,15 @@ export async function GET() {
     } catch (error: unknown) {
         const msg = error instanceof Error ? error.message : String(error);
         console.error('EPIC Route Error (Total Failure):', msg);
-        return NextResponse.json({ error: 'NASA EPIC data temporarily unavailable.' }, { status: 500 });
+
+        // Return 200 OK with empty items so the UI handles it gracefully (like Mars/NEO)
+        return NextResponse.json(
+            {
+                items: [],
+                error: 'NASA EPIC data temporarily unavailable.',
+                _meta: { isFallback: true, timestamp: Date.now(), debug_msg: msg }
+            },
+            { status: 200 }
+        );
     }
 }

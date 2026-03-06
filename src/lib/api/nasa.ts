@@ -23,8 +23,8 @@ export async function fetchNasaApi<T>(
   // Execute through resilience infrastructure
   return await fetchWithResilience<T>(url.toString(), {
     revalidate,
-    retries: 3,         // 3 retries
-    timeoutMs: 5000     // 5 seconds timeout before aborting
+    retries: 2,         // 2 retries (was 3) to prevent exceeding Vercel 10s total limit
+    timeoutMs: 8500     // 8.5 seconds timeout allowing cold starts
   });
 }
 
